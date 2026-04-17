@@ -29,6 +29,7 @@ from services.notifier import TelegramNotifier
 from core.avito.navigator import AvitoNavigator
 from core.safety.night_mode import NightMode
 from core.engine.executor import ActionExecutor
+from colorama import Fore, Style
 
 
 # ════════════════════════════════════════════════════════════════
@@ -79,7 +80,7 @@ class BehaviorProfileSelector:
                 "smooth_wave",  # Плавная волна
             ],
             search_queries=[
-                "недорогие товары",
+                "н��дорогие товары",
                 "популярные сейчас",
                 "новое на авито",
                 "электроника",
@@ -784,7 +785,7 @@ class WarmupEngine:
         """
         
         try:
-            print(f"  {Fase.CYAN}[5.1] Финальные проверки...{Style.RESET_ALL}")
+            print(f"  {Fore.CYAN}[5.1] Финальные проверки...{Style.RESET_ALL}")
             
             # Возвращаемся на главную
             success = await navigator.goto_main(page, acc_id)
@@ -1084,7 +1085,3 @@ class AliveMode:
     def stop(self) -> None:
         """Остановить Alive Mode"""
         self.running = False
-
-
-# Импорты для совместимости
-from colorama import Fore, Style

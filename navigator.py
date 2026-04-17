@@ -1,11 +1,12 @@
 # core/avito/navigator.py
 """
-🚀 NAVIGATOR v3.0 (ИСПРАВЛЕННАЯ И УЛУЧШЕННАЯ)
+🚀 NAVIGATOR v3.1 (ИСПРАВЛЕННАЯ И УЛУЧШЕННАЯ)
 ✅ Добавлены методы goto_main() и goto_login()
 ✅ Менее строгая проверка контента
 ✅ Правильная обработка ошибок при goto
-✅ Совм��стимость с launcher.py логикой
+✅ Совместимость с launcher.py логикой
 ✅ Поддержка retry и fallback
+✅ ✅ Улучшенные таймауты: load → domcontentloaded
 """
 
 import asyncio
@@ -83,7 +84,7 @@ class AvitoNavigator:
             return False
 
     # ═══════════════════════════════════════════════════════════════
-    # ОСНОВНОЙ МЕТОД GOTO (СУЩЕСТВУЮЩИЙ, НО УЛУЧШЕННЫЙ)
+    # ОСНОВНОЙ МЕТОД GOTO (СУЩЕСТВУЮЩИЙ, УЛУЧШЕННЫЙ)
     # ═══════════════════════════════════════════════════════════════
 
     async def goto(
@@ -96,6 +97,7 @@ class AvitoNavigator:
     ) -> Optional[ThreatInfo]:
         """
         🌐 ПЕРЕЙТИ НА СТРАНИЦУ AVITO С ПРОВЕРКОЙ ЗАГРУЗКИ (С RETRY + FALLBACK)
+        ✅ ИСПРАВЛЕНО: load → domcontentloaded (нет таймаутов с прокси)
         
         Args:
             page: Playwright Page
@@ -112,27 +114,31 @@ class AvitoNavigator:
             try:
                 self.logger.info(account_id, f"🌐 [{attempt}/{attempts}] {url[:60]}")
                 
-                # Первая попытка: load
+                # Первая попытка: domcontentloaded (быстрее, без таймаутов с прокси)
                 try:
                     await asyncio.wait_for(
-                        page.goto(url, wait_until="load", timeout=timeout_ms),
-                        timeout=timeout_ms / 1000 + 5
+                        page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms),
+                        timeout=timeout_ms / 1000 + 10
                     )
                 except asyncio.TimeoutError:
                     # Fallback: networkidle
-                    self.logger.warning(account_id, f"⏱️ load timeout, пробую networkidle...")
+                    self.logger.warning(account_id, f"⏱️ domcontentloaded timeout, пробую networkidle...")
                     try:
                         await asyncio.wait_for(
                             page.goto(url, wait_until="networkidle", timeout=timeout_ms),
-                            timeout=timeout_ms / 1000 + 5
+                            timeout=timeout_ms / 1000 + 10
                         )
                     except asyncio.TimeoutError:
-                        # Fallback: domcontentloaded
-                        self.logger.warning(account_id, f"⏱️ networkidle timeout, пробую domcontentloaded...")
-                        await asyncio.wait_for(
-                            page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms),
-                            timeout=timeout_ms / 1000 + 5
-                        )
+                        # Fallback 2: load
+                        self.logger.warning(account_id, f"⏱️ networkidle timeout, пробую load...")
+                        try:
+                            await asyncio.wait_for(
+                                page.goto(url, wait_until="load", timeout=timeout_ms),
+                                timeout=timeout_ms / 1000 + 15
+                            )
+                        except asyncio.TimeoutError:
+                            self.logger.warning(account_id, f"⏱️ load timeout - переходим к проверке")
+                            await asyncio.sleep(2)
                 
                 await asyncio.sleep(2)
                 

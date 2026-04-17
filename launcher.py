@@ -1,9 +1,10 @@
 # core/browser/launcher.py
 """
-🌐 BROWSER LAUNCHER v10.2 — ИСПРАВЛЕНЫ ТАЙМАУТЫ НАВИГАЦИИ
+🌐 BROWSER LAUNCHER v10.3 — ИСПРАВЛЕНЫ ТАЙМАУТЫ И SHUTDOWN ERRORS
 ✅ Первая навигация до загрузки stealth скриптов
 ✅ Cookies работают правильно
 ✅ Таймауты исправлены!
+✅ None checks в close() методе
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from core.proxy.manager import ProxyManager
 
 class BrowserLauncher:
     """
-    🌐 BROWSER LAUNCHER v10.2
+    🌐 BROWSER LAUNCHER v10.3
     """
     
     def __init__(self, logger: Logger, proxy_manager: ProxyManager):
@@ -207,7 +208,7 @@ class BrowserLauncher:
             self.logger.info(acc_id, f"🟢 Page created")
             
             # ─────────────────────────────────────────────────────
-            # 6. �� ПРИМЕНЯЕМ STEALTH СКРИПТЫ (ДО ПЕРВОЙ НАВИГАЦИИ!)
+            # 6. ✅ ПРИМЕНЯЕМ STEALTH СКРИПТЫ (ДО ПЕРВОЙ НАВИГАЦИИ!)
             # ─────────────────────────────────────────────────────
             
             await apply_stealth_scripts(page)
@@ -229,7 +230,7 @@ class BrowserLauncher:
             # обработку событий и убедиться что Playwright готов
             # 
             try:
-                await page.goto("about:blank", wait_until="domcontentloaded", timeout=5000)
+                await page.goto("about:blank", wait_until="domcontentloaded", timeout=10000)
                 self.logger.info(acc_id, f"✅ Initial navigation complete")
             except Exception as e:
                 self.logger.warning(acc_id, f"⚠️ Initial navigation failed: {e}")
@@ -294,6 +295,9 @@ class BrowserLauncher:
                 return False
             
             context = self.contexts[acc_id]
+            if context is None:
+                return False
+            
             cookies = await context.cookies()
             
             cookies_file = self.storage_dir / f"{acc_id}.json"
@@ -316,6 +320,8 @@ class BrowserLauncher:
                 return False
             
             page = self.pages[acc_id]
+            if page is None:
+                return False
             
             try:
                 storage_data = await page.evaluate("""
@@ -344,26 +350,37 @@ class BrowserLauncher:
             return False
     
     async def close(self, acc_id: str) -> None:
-        """Закрыть браузер для аккаунта"""
+        """✅ ИСПРАВЛЕННЫЙ: Закрыть браузер с проверками на None"""
         
         try:
             await self.set_browser_status(acc_id, "🛑 ЗАКРЫВАЕТСЯ")
-            await self.save_cookies(acc_id)
-            await self.save_storage_state(acc_id)
             
+            # ✅ Сохраняем cookies ТОЛЬКО если контекст существует и не None
+            if acc_id in self.contexts and self.contexts[acc_id] is not None:
+                try:
+                    await self.save_cookies(acc_id)
+                    await self.save_storage_state(acc_id)
+                except Exception as e:
+                    self.logger.warning(acc_id, f"Failed to save before close: {e}")
+            
+            # ✅ Закрываем контекст с проверкой на None
             if acc_id in self.contexts:
                 try:
-                    await self.contexts[acc_id].close()
-                except Exception:
-                    pass
+                    if self.contexts[acc_id] is not None:
+                        await self.contexts[acc_id].close()
+                except Exception as e:
+                    self.logger.warning(acc_id, f"Error closing context: {e}")
                 del self.contexts[acc_id]
             
+            # ✅ Удаляем page
             if acc_id in self.pages:
                 del self.pages[acc_id]
             
+            # ✅ Удаляем fingerprint
             if acc_id in self.fingerprints:
                 del self.fingerprints[acc_id]
             
+            # ✅ Удаляем статус
             if acc_id in self.browser_statuses:
                 del self.browser_statuses[acc_id]
             

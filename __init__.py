@@ -1,13 +1,17 @@
-# core/account/__init__.py
+# core/safety/__init__.py
 """
-📦 ACCOUNT PACKAGE — инициализация компонентов управления аккаунтом
+📦 SAFETY PACKAGE — инициализация компонентов безопасности
 """
 
 from __future__ import annotations
 
-from core.account.manager import AccountManager, AccountState
+from core.safety.circuit_breaker import CircuitBreaker, CircuitState
+from core.safety.risk_analyzer import RiskAnalyzer
+from core.safety.night_mode import NightMode
 
 __all__ = [
-    "AccountManager",
-    "AccountState",
+    "CircuitBreaker",
+    "CircuitState",
+    "RiskAnalyzer",
+    "NightMode",
 ]
