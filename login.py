@@ -1,9 +1,6 @@
 # core/account/login.py
 """
 🔐 LOGIN v2.0 — вход на Avito с сохранением куки и сессии
-✅ Правильно сохраняет cookies + localStorage + sessionStorage
-✅ Использует новые методы goto_main() и goto_login()
-✅ ИСПРАВЛЕННАЯ: Проверка авторизации ТОЛЬКО по cookies (БЕЗ таймаутов)
 """
 
 from __future__ import annotations
@@ -25,55 +22,33 @@ async def login_with_session(
     navigator: AvitoNavigator,
     logger: Logger
 ) -> bool:
-    """
-    🔑 ВХОД С СОХРАНЁННОЙ СЕССИЕЙ
-    
-    ⭐ Куки уже загружены в контекст браузера!
-    ✅ ИСПРАВЛЕННАЯ: Проверяет ТОЛЬКО cookies в памяти (БЕЗ таймаутов!)
-    
-    Args:
-        page: Playwright Page
-        acc_id: ID аккаунта
-        navigator: AvitoNavigator
-        logger: Logger
-        
-    Returns:
-        bool: Успешна ли авторизация
-    """
+    """✅ ПРОВЕРКА ТОЛЬКО COOKIES - БЕЗ GOTO()"""
     
     try:
         logger.info(acc_id, "🔑 Checking saved session...")
         
-        # ✅ ГЛАВНОЕ: Проверяем ТОЛЬКО cookies в памяти (БЕЗ page.goto() которые таймаутят!)
+        # ✅ ТОЛЬКО cookies - БЕЗ page.goto() и БЕЗ navigator.goto_main()!
         cookies = await page.context.cookies()
         
-        # Ищем ключевые cookies авито
-        avito_session_cookies = [
+        avito_cookies = [
             c for c in cookies
             if "avito" in c.get("domain", "") and c.get("name") in {
-                "sessid",
-                "auth",
-                "u",
-                "buyer_laas_target_id",
-                "buyer_local_priority_v2",
-                "luri",
+                "sessid", "auth", "u", "buyer_laas_target_id", "buyer_local_priority_v2", "luri"
             }
         ]
         
-        # ✅ ЕСЛИ ЕСТЬ 2+ COOKIES АВИТО И БОЛЕЕ 100 COOKIES ВСЕГО = АВТОРИЗОВАН!
-        if len(avito_session_cookies) >= 2 and len(cookies) > 100:
-            logger.success(acc_id, f"✅ Session check: AUTHENTICATED ({len(cookies)} cookies, {len(avito_session_cookies)} Avito)")
+        if len(avito_cookies) >= 2 and len(cookies) > 100:
+            logger.success(acc_id, f"✅ AUTHENTICATED ({len(cookies)} cookies)")
             return True
         elif len(cookies) > 50:
-            # Даже если cookies меньше 100, если есть 50+ - вероятно авторизован
-            logger.success(acc_id, f"✅ Session check: AUTHENTICATED ({len(cookies)} cookies)")
+            logger.success(acc_id, f"✅ AUTHENTICATED ({len(cookies)} cookies)")
             return True
         else:
-            logger.warning(acc_id, f"⚠️ Session check: NOT AUTHENTICATED (only {len(cookies)} cookies)")
+            logger.warning(acc_id, f"❌ NOT AUTHENTICATED ({len(cookies)} cookies)")
             return False
     
     except Exception as e:
-        logger.warning(acc_id, f"⚠️ Session check failed: {e}")
+        logger.warning(acc_id, f"❌ Session check failed: {e}")
         return False
 
 
@@ -87,31 +62,10 @@ async def login_with_sms(
     fingerprint = None,
     launcher: Optional[BrowserLauncher] = None
 ) -> bool:
-    """
-    📱 ВХОД ЧЕРЕЗ SMS v2.0
-    
-    ⭐ После успешного входа сохраняем куки, localStorage и sessionStorage!
-    
-    Args:
-        page: Playwright Page
-        acc_id: ID аккаунта
-        phone: Номер телефона (+7...)
-        navigator: AvitoNavigator
-        logger: Logger
-        notifier: TelegramNotifier (опционально)
-        fingerprint: Fingerprint (опционально)
-        launcher: BrowserLauncher для сохранения куки
-        
-    Returns:
-        bool: Успешна ли авторизация
-    """
+    """📱 ВХОД ЧЕРЕЗ SMS"""
     
     try:
         logger.info(acc_id, f"🔐 Starting SMS login for {phone}")
-        
-        # ─────────────────────────────────────────────────────
-        # 1. ПЕРЕХОДИМ НА LOGIN
-        # ─────────────────────────────────────────────────────
         
         success = await navigator.goto_login(page, acc_id)
         if not success:
@@ -120,12 +74,7 @@ async def login_with_sms(
         
         await page.wait_for_load_state("networkidle", timeout=10000)
         await asyncio.sleep(1)
-        
         logger.info(acc_id, "✅ On login page")
-        
-        # ─────────────────────────────────────────────────────
-        # 2. ВВОДИМ НОМЕР ТЕЛЕФОНА
-        # ────────────────────���────────────────────────────────
         
         logger.info(acc_id, f"📝 Entering phone: {phone}")
         
@@ -135,7 +84,6 @@ async def login_with_sms(
                 await phone_input.fill(phone)
                 await page.wait_for_timeout(500)
                 
-                # Клик по кнопке продолжить
                 continue_btn = await page.query_selector('button[type="submit"]')
                 if continue_btn:
                     await continue_btn.click()
@@ -149,11 +97,6 @@ async def login_with_sms(
             return False
         
         logger.info(acc_id, "⏳ Waiting for SMS code...")
-        
-        # ─────────────────────────────────────────────────────
-        # 3. ЖДЁМ СМС КОДА (5 минут максимум)
-        # ─────────────────────────────────────────────────────
-        
         logger.warning(acc_id, "🔔 SMS CODE NEEDED — waiting for code input...")
         
         if notifier:
@@ -163,7 +106,7 @@ async def login_with_sms(
                 pass
         
         sms_code = None
-        max_attempts = 300  # 5 минут
+        max_attempts = 300
         
         for attempt in range(max_attempts):
             try:
@@ -188,10 +131,6 @@ async def login_with_sms(
             logger.error(acc_id, "❌ SMS code timeout (5 minutes)", severity="HIGH")
             return False
         
-        # ─────────────────────────────────────────────────────
-        # 4. ЖДЁМ РЕДИРЕКТА И ПРОВЕРЯЕМ АВТОРИЗАЦИЮ
-        # ─────────────────────────────────────────────────────
-        
         logger.info(acc_id, "⏳ Verifying login...")
         
         try:
@@ -200,7 +139,6 @@ async def login_with_sms(
         except Exception:
             pass
         
-        # Проверяем авторизацию
         is_auth = await page.evaluate("""
             () => {
                 const profile = document.querySelector('[data-marker="account-menu-button"]');
@@ -216,18 +154,10 @@ async def login_with_sms(
         
         logger.success(acc_id, "✅ AUTHENTICATED VIA SMS")
         
-        # ─────────────────────────────────────────────────────
-        # 5. ⭐⭐⭐ СОХРАНЯЕМ КУКИ + LOCALSTORAGE + SESSIONSTORAGE
-        # ─────────────────────────────────────────────────────
-        
         if launcher:
             try:
                 logger.info(acc_id, "💾 Saving cookies and storage...")
-                
-                # Сохраняем cookies
                 cookies_saved = await launcher.save_cookies(acc_id)
-                
-                # Сохраняем localStorage и sessionStorage
                 storage_saved = await launcher.save_storage_state(acc_id)
                 
                 if cookies_saved or storage_saved:
@@ -237,10 +167,6 @@ async def login_with_sms(
             
             except Exception as e:
                 logger.warning(acc_id, f"⚠️ Error saving session: {e}")
-        
-        # ─────────────────────────────────────────────────────
-        # 6. ОТПРАВЛЯЕМ УВЕДОМЛЕНИЕ В TELEGRAM
-        # ─────────────────────────────────────────────────────
         
         if notifier:
             try:

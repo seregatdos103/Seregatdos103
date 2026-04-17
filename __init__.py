@@ -1,17 +1,15 @@
-# core/safety/__init__.py
+# config/__init__.py
 """
-📦 SAFETY PACKAGE — инициализация компонентов безопасности
+📦 CONFIG PACKAGE — инициализация конфигурации
 """
 
 from __future__ import annotations
 
-from core.safety.circuit_breaker import CircuitBreaker, CircuitState
-from core.safety.risk_analyzer import RiskAnalyzer
-from core.safety.night_mode import NightMode
+from config.settings import Settings, settings, ProxyConfig, AccountConfig
 
 __all__ = [
-    "CircuitBreaker",
-    "CircuitState",
-    "RiskAnalyzer",
-    "NightMode",
+    "Settings",
+    "settings",
+    "ProxyConfig",
+    "AccountConfig",
 ]
