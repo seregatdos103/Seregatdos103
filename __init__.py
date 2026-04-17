@@ -1,15 +1,13 @@
-# core/warmup/__init__.py
+# core/account/__init__.py
 """
-📦 WARMUP PACKAGE — инициализация компонентов прогрева и Alive Mode
+📦 ACCOUNT PACKAGE — инициализация компонентов управления аккаунтом
 """
 
 from __future__ import annotations
 
-from core.warmup.engine import WarmupEngine, AliveMode, BehaviorProfile, BehaviorProfileSelector
+from core.account.manager import AccountManager, AccountState
 
 __all__ = [
-    "WarmupEngine",
-    "AliveMode",
-    "BehaviorProfile",
-    "BehaviorProfileSelector",
+    "AccountManager",
+    "AccountState",
 ]
